@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Paywall Dodger — Options</title>
+<style>
+  :root {
+    --ink: #1c1c1a;
+    --paper: #f7f5f0;
+    --rule: #d8d4c8;
+    --accent: #b5502f;
+    --muted: #8a8578;
+  }
+  * { box-sizing: border-box; }
+  body {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 28px 20px 48px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 14px;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+  }
+  section { margin-top: 24px; }
+  h2 {
+    margin: 0 0 4px;
+    font-size: 15px;
+  }
+  .hint {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  textarea {
+    width: 100%;
+    font: 13px/1.5 ui-monospace, Consolas, monospace;
+    padding: 8px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: white;
+    color: var(--ink);
+    resize: vertical;
+  }
+  #siteList { height: 220px; }
+  #autoList { height: 120px; }
+  .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 20px;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid var(--rule);
+    background: white;
+    border-radius: 4px;
+    padding: 7px 12px;
+    color: var(--ink);
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  #status {
+    color: var(--accent);
+    font-size: 12px;
+  }
+  #importFile { display: none; }
+</style>
+</head>
+<body>
+  <div class="kicker">Paywall Dodger</div>
+  <h1>Options</h1>
+
+  <section>
+    <h2>Flagged sites</h2>
+    <p class="hint">
+      One domain per line. Subdomains match automatically
+      (<code>nytimes.com</code> also covers <code>cooking.nytimes.com</code>),
+      and pasted URLs are trimmed down to their domain when you save.
+    </p>
+    <textarea id="siteList" spellcheck="false"></textarea>
+  </section>
+
+  <section>
+    <h2>Auto-archive sites</h2>
+    <p class="hint">
+      These skip the warning entirely — any visit or link click goes
+      straight to the archive.ph copy. A site doesn't need to be on the
+      flagged list to be here.
+    </p>
+    <textarea id="autoList" spellcheck="false"></textarea>
+  </section>
+
+  <div class="actions">
+    <button class="primary" id="saveBtn">Save</button>
+    <button id="exportBtn">Export&hellip;</button>
+    <button id="importBtn">Import&hellip;</button>
+    <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" />
+    <span id="status"></span>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
