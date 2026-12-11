@@ -2,7 +2,7 @@
 //
 // Runs in every page and watches link clicks. When a link points at a
 // domain on the flagged list, the click is intercepted and a small dialog
-// offers an archive copy (archive.ph or Wayback Machine), the original,
+// offers archive copies (see ARCHIVES in archives.js), the original,
 // or backing out. Links to auto-mode sites skip the dialog and go
 // straight to the archive.ph copy. Links within a site that's already
 // flagged are left alone — the toolbar badge covers that case, and
@@ -12,18 +12,8 @@
 // click interception has to be synchronous — no time for an async
 // storage read between mousedown and navigation.
 
-const WAYBACK = "https://web.archive.org/web/2100/";
-
-// Don't use archive.ph/newest/ — its index can be poisoned with fake
-// future-dated captures, and "newest" happily serves those. The capture
-// closest to today's date is the freshest genuine snapshot instead.
-// (Duplicated in background.js; no modules in content scripts.)
-function archivePhUrl(target) {
-  const now = new Date();
-  const stamp =
-    now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
-  return "https://archive.ph/" + stamp + "/" + target;
-}
+// Archive list and URL builders come from archives.js, which the manifest
+// loads into the page ahead of this file.
 
 let siteList = [];
 let autoList = [];
@@ -203,10 +193,12 @@ function showDialog(href, entry, newTab) {
     return b;
   };
 
-  const archiveBtn = makeButton("Open archive.ph copy", "archive", () =>
-    go(archivePhUrl(href))
-  );
-  makeButton("Open Wayback Machine copy", "", () => go(WAYBACK + href));
+  let archiveBtn = null;
+  for (const a of ARCHIVES) {
+    const b = makeButton(a.label, archiveBtn ? "" : "archive", () => go(archiveUrl(a.id, href)));
+    b.title = a.hint;
+    if (!archiveBtn) archiveBtn = b;
+  }
   makeButton("Open anyway", "", () => go(href));
   makeButton("Never mind", "", closeDialog);
 
@@ -243,7 +235,7 @@ function onLinkClick(e) {
 
   if (hit.auto) {
     // Auto-mode site: no dialog, straight to the archive copy.
-    navigate(archivePhUrl(a.href), newTab);
+    navigate(archiveUrl("archive-ph", a.href), newTab);
     return;
   }
   showDialog(a.href, hit.entry, newTab);
