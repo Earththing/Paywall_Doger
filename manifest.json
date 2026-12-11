@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paywall Dodger",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Flags known paywall/ad-heavy sites, warns on links into them, and offers one-click archive copies.",
   "permissions": ["storage", "tabs", "contextMenus"],
   "background": {
@@ -14,7 +14,8 @@
     }
   ],
   "action": {
-    "default_title": "Paywall Dodger"
+    "default_title": "Paywall Dodger",
+    "default_popup": "popup.html"
   },
   "options_ui": {
     "page": "options.html",
