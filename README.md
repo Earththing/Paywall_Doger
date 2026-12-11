@@ -1,15 +1,22 @@
 # Paywall Dodger
 
 Flags known paywall/ad-heavy sites with a red badge on the toolbar icon.
-Click the icon on a flagged site to jump straight to its archive.ph
-snapshot. On any other site, clicking the icon opens a small popup where
-you can add the current site to the list or remove one.
+Click the icon on a flagged site for a list of archive options (archive.ph
+is focused, so the icon then Enter opens it). Click it on an archive copy
+that didn't work and it offers the other archives for the same article.
+On any other site, it opens a small popup where you can add the current
+site to the list or remove one.
+
+Archives offered (see `ARCHIVES` in `archives.js`, shared by every entry
+point): archive.ph closest-to-today snapshot, the full archive.ph snapshot
+list, Wayback Machine, Ghostarchive search, and "save to archive.ph now".
+Tracking params (`mod`, `utm_*`, etc.) are stripped first, because archives
+match on the exact URL.
 
 Beyond the badge:
 
 - **Link warnings.** Clicking a link into a flagged site pops a small
-  dialog offering the archive.ph copy, the Wayback Machine copy, the
-  original page, or backing out. Middle-click / Ctrl-click /
+  dialog offering each archive, the original page, or backing out. Middle-click / Ctrl-click /
   `target="_blank"` links keep opening in a new tab, whichever option you
   pick. Links between pages of a site you're already on are left alone —
   the badge covers that.
@@ -17,9 +24,9 @@ Beyond the badge:
   list it on the options page) and every visit or link click goes
   straight to the archive.ph copy — no badge, no dialog, no original
   page.
-- **Right-click menu.** "Open archive.ph copy" and "Open Wayback Machine
-  copy" on any link or page — works even for sites that aren't on the
-  list, and opens in a new tab so you keep your place.
+- **Right-click menu.** Every archive option on any link or page. Works
+  even for sites that aren't on the list, opens in a new tab so you keep
+  your place, and on an archive page it uses the original article URL.
 - **Options page** (popup footer link, or `chrome://extensions` →
   Details → Extension options) with bulk editing — one domain per line —
   plus JSON export and import of both lists.
@@ -39,9 +46,10 @@ Beyond the badge:
 
 1. Visit `nytimes.com` — the icon should show a red `!` badge within a
    second or two
-2. Click the icon — the tab should redirect to
+2. Click the icon, then **archive.ph copy** — the tab should go to
    `archive.ph/<today's date>/https://www.nytimes.com`, which lands on
-   the snapshot closest to today
+   the snapshot closest to today. Click the icon again there — it should
+   offer Wayback and the other archives for the same page
 3. Visit any non-flagged site (e.g. `wikipedia.org`) — clicking the icon
    should instead open the management popup
 4. In the popup, click **Add this site to the list**, then switch back to
@@ -66,8 +74,10 @@ Beyond the badge:
 - **archive.ph doesn't have a snapshot of every page.** If a site was
   never archived, or was just published, archive.ph will land on a
   "not found" or "submit for archiving" page instead of a working copy.
-  It's a real limitation of the archive, not a bug here. The Wayback
-  Machine button/menu item is the fallback for those cases.
+  It's a real limitation of the archive, not a bug here. Click the icon
+  on that page to try another archive, or "Save to archive.ph now".
+  For hard paywalls (WSJ, Bloomberg) the Wayback copy is usually the
+  paywalled page.
 - **archive.ph's index can be trolled.** People submit fake captures
   with forged future dates (nytimes.com has one stamped in 2030), which
   is why this extension asks for the snapshot *closest to today* rather

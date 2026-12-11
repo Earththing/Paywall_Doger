@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paywall Dodger",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Flags known paywall/ad-heavy sites, warns on links into them, and offers one-click archive copies.",
   "permissions": ["storage", "tabs", "contextMenus"],
   "background": {
@@ -10,7 +10,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"]
+      "js": ["archives.js", "content.js"]
     }
   ],
   "action": {

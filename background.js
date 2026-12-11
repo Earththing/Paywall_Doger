@@ -1,12 +1,14 @@
 // background.js — Paywall Dodger service worker
 //
-// Watches tab navigation, flags known paywall/ad-heavy domains with a red
-// badge, and redirects straight to an archive.ph snapshot when the icon is
-// clicked on a flagged tab. On non-flagged tabs, a management popup opens
-// instead (see popup.html/popup.js). Sites on the auto list skip the
-// ceremony entirely and redirect to the archive as soon as navigation
-// starts. A right-click menu offers archive copies of any link or page,
-// listed or not.
+// Watches tab navigation and flags known paywall/ad-heavy domains with a
+// red badge. Clicking the icon always opens the popup (popup.html), which
+// offers every archive for a flagged page, the other archives for a page
+// that's already an archive copy, and list management otherwise. Sites on
+// the auto list skip the ceremony and redirect to archive.ph as soon as
+// navigation starts. A right-click menu offers archive copies of any link
+// or page, listed or not.
+
+importScripts("archives.js");
 
 const DEFAULT_LIST = [
   "nytimes.com",
@@ -30,21 +32,6 @@ const DEFAULT_LIST = [
   "inc.com",
   "medium.com"
 ];
-
-// "Closest snapshot to the year 2100" is the Wayback idiom for "newest".
-const WAYBACK = "https://web.archive.org/web/2100/";
-
-// Don't use archive.ph/newest/ — its index can be poisoned with fake
-// future-dated captures (we hit one stamped 2030 in the wild), and
-// "newest" happily serves those. Asking for the capture closest to
-// today's date sidesteps the junk while still landing on the freshest
-// genuine snapshot.
-function archivePhUrl(target) {
-  const now = new Date();
-  const stamp =
-    now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
-  return "https://archive.ph/" + stamp + "/" + target;
-}
 
 // Lists live in chrome.storage.sync so they follow your Chrome profile
 // across machines. v1.0 kept the list in storage.local — migrate it once,
@@ -70,16 +57,14 @@ initStorage();
 chrome.runtime.onInstalled.addListener(() => {
   initStorage();
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: "open-archive",
-      title: "Open archive.ph copy",
-      contexts: ["link", "page"]
-    });
-    chrome.contextMenus.create({
-      id: "open-wayback",
-      title: "Open Wayback Machine copy",
-      contexts: ["link", "page"]
-    });
+    // Chrome nests these under the extension's name automatically.
+    for (const a of ARCHIVES) {
+      chrome.contextMenus.create({
+        id: a.id,
+        title: a.id === "archive-ph-save" ? a.label : "Open " + a.label.replace(/^All /, "all "),
+        contexts: ["link", "page"]
+      });
+    }
   });
 });
 
@@ -104,26 +89,47 @@ function isFlagged(hostname, list) {
   return list.some((entry) => hostname === entry || hostname.endsWith("." + entry));
 }
 
-async function updateTabState(tabId, url) {
-  if (!url || !url.startsWith("http")) {
-    // Not a real web page (chrome://, extension pages, new tab, etc.)
-    await chrome.action.setBadgeText({ tabId, text: "" });
-    await chrome.action.setPopup({ tabId, popup: "popup.html" });
+// Remember which article each tab's archive copy is of. archive.ph
+// redirects date URLs to short IDs (archive.ph/AbCd1) that no longer
+// contain the original URL, so the popup and context menu need this to
+// offer "try a different archive". Session storage: survives the service
+// worker sleeping, cleared when the browser closes.
+async function rememberOrigin(tabId, url) {
+  const host = getHostname(url);
+  const key = "origin:" + tabId;
+  if (!isArchiveHost(host)) {
+    await chrome.storage.session.set({ [key]: url });
     return;
   }
+  const unwrapped = unwrapArchiveUrl(url);
+  if (unwrapped) await chrome.storage.session.set({ [key]: unwrapped });
+  // Otherwise (short ID) keep whatever we already had for this tab.
+}
 
-  const hostname = getHostname(url);
-  const { siteList } = await getLists();
-  const flagged = isFlagged(hostname, siteList);
+async function originFor(tabId, url) {
+  if (!isArchiveHost(getHostname(url))) return url;
+  const unwrapped = unwrapArchiveUrl(url);
+  if (unwrapped) return unwrapped;
+  const key = "origin:" + tabId;
+  const stored = (await chrome.storage.session.get(key))[key];
+  return stored && !isArchiveHost(getHostname(stored)) ? stored : null;
+}
 
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove("origin:" + tabId);
+});
+
+// The popup is registered on every tab; it works out for itself whether
+// to show archive choices or list management.
+async function updateTabState(tabId, url) {
+  await chrome.action.setPopup({ tabId, popup: "popup.html" });
+  const flagged =
+    url && url.startsWith("http") && isFlagged(getHostname(url), (await getLists()).siteList);
   if (flagged) {
     await chrome.action.setBadgeText({ tabId, text: "!" });
     await chrome.action.setBadgeBackgroundColor({ tabId, color: "#D64545" });
-    // No popup registered — clicking the icon fires action.onClicked below.
-    await chrome.action.setPopup({ tabId, popup: "" });
   } else {
     await chrome.action.setBadgeText({ tabId, text: "" });
-    await chrome.action.setPopup({ tabId, popup: "popup.html" });
   }
 }
 
@@ -133,14 +139,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   const url = changeInfo.url || tab.url;
   if (url && url.startsWith("http")) {
     const hostname = getHostname(url);
-    const { autoList } = await getLists();
     // Auto-mode sites skip the badge-and-click dance entirely. The
-    // archive.ph guard prevents an infinite redirect loop if someone
-    // ever puts the archive itself on the list.
-    if (hostname !== "archive.ph" && isFlagged(hostname, autoList)) {
-      chrome.tabs.update(tabId, { url: archivePhUrl(url) });
+    // archive-host guard prevents an infinite redirect loop if someone
+    // ever puts an archive itself on the list.
+    const { autoList } = await getLists();
+    if (!isArchiveHost(hostname) && isFlagged(hostname, autoList)) {
+      await chrome.storage.session.set({ ["origin:" + tabId]: url });
+      chrome.tabs.update(tabId, { url: archiveUrl("archive-ph", url) });
       return;
     }
+    await rememberOrigin(tabId, url);
   }
   updateTabState(tabId, tab.url);
 });
@@ -150,35 +158,30 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   updateTabState(tabId, tab.url);
 });
 
-// Only fires on flagged tabs, since the popup is unset there. Re-verify
-// against the list anyway: the per-tab popup state can be stale for a
-// moment after a fast navigation, and archiving an unflagged page by
-// accident is worse than a no-op click.
-chrome.action.onClicked.addListener(async (tab) => {
-  const { siteList } = await getLists();
-  if (!isFlagged(getHostname(tab.url), siteList)) {
-    await updateTabState(tab.id, tab.url);
-    return;
-  }
-  chrome.tabs.update(tab.id, { url: archivePhUrl(tab.url) });
-});
-
 // Right-click → archive copy of any link or page, listed or not. Opens
-// in a new tab next to the current one, so you keep your place.
-chrome.contextMenus.onClicked.addListener((info, tab) => {
-  const target = info.linkUrl || info.pageUrl;
+// in a new tab next to the current one, so you keep your place. On a
+// page that's already an archive copy, the original article is used —
+// otherwise "Wayback copy" of an archive.ph page would archive archive.ph.
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  let target = info.linkUrl || null;
+  if (target && isArchiveHost(getHostname(target))) target = unwrapArchiveUrl(target);
+  if (!info.linkUrl) target = tab ? await originFor(tab.id, info.pageUrl) : info.pageUrl;
   if (!target || !target.startsWith("http")) return;
-  const url = info.menuItemId === "open-wayback" ? WAYBACK + target : archivePhUrl(target);
-  const createProps = { url };
+  const createProps = { url: archiveUrl(info.menuItemId, target) };
   if (tab && tab.index !== undefined) createProps.index = tab.index + 1;
   chrome.tabs.create(createProps);
 });
 
-// The popup asks us to re-check the active tab right after a list edit,
-// so the badge updates immediately without waiting for a reload.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // The popup asks us to re-check the active tab right after a list edit,
+  // so the badge updates immediately without waiting for a reload.
   if (message.type === "recheck" && message.tabId) {
     updateTabState(message.tabId, message.url).then(() => sendResponse({ ok: true }));
     return true; // keep the message channel open for the async response
+  }
+  // The popup asks what article an archive tab is a copy of.
+  if (message.type === "origin" && message.tabId) {
+    originFor(message.tabId, message.url).then((origin) => sendResponse({ origin }));
+    return true;
   }
 });
