@@ -119,10 +119,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.storage.session.remove("origin:" + tabId);
 });
 
-// The popup is registered on every tab; it works out for itself whether
-// to show archive choices or list management.
+// The popup is the manifest's default_popup on every tab; it works out
+// for itself whether to show archive choices or list management.
 async function updateTabState(tabId, url) {
-  await chrome.action.setPopup({ tabId, popup: "popup.html" });
   const flagged =
     url && url.startsWith("http") && isFlagged(getHostname(url), (await getLists()).siteList);
   if (flagged) {
