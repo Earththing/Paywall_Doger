@@ -10,8 +10,13 @@ site to the list or remove one.
 Archives offered (see `ARCHIVES` in `archives.js`, shared by every entry
 point): archive.ph closest-to-today snapshot, the full archive.ph snapshot
 list, Wayback Machine, Ghostarchive search, and "save to archive.ph now".
-Tracking params (`mod`, `utm_*`, etc.) are stripped first, because archives
-match on the exact URL.
+Tracking params are stripped first: `utm_*`, ad-click IDs (`fbclid`,
+`gclid`, `msclkid`, …), newsletter IDs (Beehiiv, Mailchimp, HubSpot,
+Marketo, ConvertKit, …) and publisher tags like WSJ's `mod=`. They vary
+per recipient, and archives match on the exact URL, so leaving them on
+means the archive rarely finds the snapshot of the clean URL. Functional
+params (search queries, page numbers) are kept. The list is
+`TRACKING_PARAMS` in `archives.js`.
 
 Beyond the badge:
 

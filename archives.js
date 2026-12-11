@@ -16,16 +16,54 @@ const ARCHIVE_TODAY_HOSTS = [
 ];
 const ARCHIVE_HOSTS = [...ARCHIVE_TODAY_HOSTS, "web.archive.org", "ghostarchive.org"];
 
-// Query params that only exist for tracking. Archives match on the exact
-// URL, so a link carrying ?mod=hp_lead_pos1 misses a snapshot saved
-// without it. Everything else in the query string is kept.
-const TRACKING_PARAMS = /^(utm_.*|mod|fbclid|gclid|dclid|mc_cid|mc_eid|cmpid|smid|smtyp|st|reflink|ref|share|cx_.*|_ga|ito|itm_.*)$/i;
+// Query params that only exist for tracking. They vary per recipient or
+// per click, and archives match on the exact URL, so a link carrying
+// ?mod=hp_lead_pos1 or a newsletter ID misses the snapshot of the clean
+// URL. Functional params (search queries, page numbers) are kept.
+const TRACKING_PREFIXES = ["utm_", "cx_", "itm_"];
+const TRACKING_PARAMS = new Set([
+  "_bhlid",           // Beehiiv
+  "fbclid",           // Facebook
+  "gclid",            // Google Ads
+  "gclsrc",
+  "dclid",            // DoubleClick
+  "msclkid",          // Microsoft Ads
+  "twclid",           // Twitter/X
+  "igshid",           // Instagram
+  "mc_cid",           // Mailchimp
+  "mc_eid",
+  "mkt_tok",          // Marketo
+  "_hsenc",           // HubSpot
+  "_hsmi",
+  "ck_subscriber_id", // ConvertKit
+  "vero_id",          // Vero
+  "vero_conv",
+  "oly_anon_id",      // Omeda
+  "oly_enc_id",
+  "yclid",            // Yandex
+  "_openstat",
+  "_ga",              // Google Analytics cross-domain
+  "smid",             // NYT share IDs
+  "smtyp",
+  "cmpid",
+  "mod",              // WSJ/Barron's placement tags (mod=hp_lead_pos1)
+  "st",               // WSJ share token
+  "reflink",
+  "ref",
+  "share",
+  "ito"
+]);
+
+function isTrackingParam(key) {
+  const k = key.toLowerCase();
+  return TRACKING_PARAMS.has(k) || TRACKING_PREFIXES.some((p) => k.startsWith(p));
+}
 
 function cleanTarget(target) {
   try {
     const u = new URL(target);
     for (const key of [...u.searchParams.keys()]) {
-      if (TRACKING_PARAMS.test(key)) u.searchParams.delete(key);
+      if (isTrackingParam(key)) u.searchParams.delete(key);
     }
     u.hash = "";
     return u.toString();
